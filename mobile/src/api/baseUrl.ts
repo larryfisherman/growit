@@ -6,7 +6,8 @@ const API_PORT = 5053;
 // Dev on device: LAN IP from Expo dev server.
 // Web / fallback: localhost.
 const resolveBaseUrl = (): string => {
-  const prodUrl = process.env.EXPO_PUBLIC_API_URL;
+  // A Lambda Function URL ends with '/'; without trimming it the health probe would hit '//health'.
+  const prodUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
   if (prodUrl) return prodUrl;
 
   const hostUri = Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost;

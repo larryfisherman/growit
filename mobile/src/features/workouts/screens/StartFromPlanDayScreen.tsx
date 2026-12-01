@@ -43,7 +43,7 @@ export const StartFromPlanDayScreen = ({ navigation }: Props) => {
             <SectionLabel className="px-4 pt-4">
               [ {plan.name} ]
             </SectionLabel>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item, index }) => (
           <PlanDayRow
