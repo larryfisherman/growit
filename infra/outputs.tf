@@ -30,6 +30,11 @@ output "alerts_topic_arn" {
   value       = aws_sns_topic.alerts.arn
 }
 
+output "budget_topic_arn" {
+  description = "Topic the budget publishes to at 100%; publishing here by hand simulates a budget kill (test)."
+  value       = aws_sns_topic.budget.arn
+}
+
 output "api_reserved_concurrency" {
   description = "Concurrency the API runs with when it is on; reopen-api.sh restores it after the kill switch."
   value       = var.api_reserved_concurrency

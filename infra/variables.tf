@@ -42,6 +42,12 @@ variable "api_kill_threshold_1h" {
   default     = 8000
 }
 
+variable "budget_limit_usd" {
+  description = "Monthly cost of the WHOLE account (not only GrowIt) that switches the API off when actually reached. Mails at 80% actual and 100% forecast. Keep it BELOW the 5 USD of the hand-made growit-kill-switch-5usd budget, which locks the growit-dev user (see budget.tf)."
+  type        = number
+  default     = 4
+}
+
 variable "config_revision" {
   description = "Bump after changing anything in SSM /growit/prod (e.g. the DB password), then deploy: Lambda starts fresh environments that re-read SSM."
   type        = number
