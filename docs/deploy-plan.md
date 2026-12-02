@@ -231,6 +231,14 @@ Koszt ok. $0.05–0.20 (szac.), czas 1–1.5 h. Jeśli `KeyState` ≠ `Enabled`,
 
 Warunek wejścia: limit konta ≥105 albo przyjęty fallback z Pułapki 17.
 
+> **Wykonane 2026-12-02.** Aktualny opis i procedury: `infra/README.md` › Guardrails. Różnice względem planu poniżej:
+> - Budżet Terraform `growit-monthly` ma **4 USD**, nie 5. Ręczny budżet `growit-kill-switch-5usd` z 2026-11-09 (blokada użytkownika `growit-dev`, odwracalna tylko rootem) zostaje jako drugi stopień przy 5 USD.
+> - Maile z budżetu idą bezpośrednio z AWS Budgets. Topic `growit-budget` ma tylko odbiorców maszynowych (kill switch i breaker).
+> - Watchdog wywołuje breaker tylko przy otwartej rejestracji. Zamiast `on_failure` ma alarm `growit-watchdog-errors`, bo przy uruchomieniu co 10 min `on_failure` dawałoby do 144 maili na dobę. Raport dzienny przychodzi codziennie o 07:00 i zawiera prognozę na cały miesiąc.
+> - Breaker obsługuje też ręczne `{"action": "open" | "close"}`, a skrypty `signup-open.sh`/`signup-close.sh` go wywołują, zamiast powtarzać logikę.
+> - Load test 60 RPS przez 30 s: 429 tylko przez pierwsze 2 s (zimne starty). `/health` przy RC=5 obsługuje więcej niż zakładane ok. 50 RPS.
+> - Wymiary metryki Cognito w alarmach breakera potwierdza dopiero prawdziwa rejestracja (Etap 7, punkt 5).
+
 - **Pliki:**
   - `infra/alerts.tf`:
     - SNS `growit-alerts` + subskrypcja e-mail (trzeba kliknąć link potwierdzający)
