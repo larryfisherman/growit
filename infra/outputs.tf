@@ -25,6 +25,16 @@ output "api_url" {
   value       = trimsuffix(aws_lambda_function_url.api.function_url, "/")
 }
 
+output "alerts_topic_arn" {
+  description = "SNS topic every guardrail reports to; for a test: aws sns publish --topic-arn <this> --message test."
+  value       = aws_sns_topic.alerts.arn
+}
+
+output "api_reserved_concurrency" {
+  description = "Concurrency the API runs with when it is on; reopen-api.sh restores it after the kill switch."
+  value       = var.api_reserved_concurrency
+}
+
 output "api_function_name" {
   description = "For aws lambda / aws logs commands."
   value       = aws_lambda_function.api.function_name

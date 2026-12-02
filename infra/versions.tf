@@ -8,6 +8,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.70"
     }
+    # Zips the small Python guardrail functions (lambdas/*) during plan.
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
   }
 
   # State is kept in the S3 bucket created by infra/bootstrap.

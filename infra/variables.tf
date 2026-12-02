@@ -1,6 +1,17 @@
 # Settings that can change without touching the resource code.
 # NO secrets here: variable values end up in the Terraform state.
-# More variables (alert e-mail, alarm thresholds) arrive with Stage 6 guardrails.
+# Values without a default (alert_email) come from terraform.tfvars, which git ignores:
+# copy terraform.tfvars.example and fill it in.
+
+variable "alert_email" {
+  description = "Where every guardrail (kill switch, budget, sign-up breaker, watchdog) reports. Kept out of the public repo: set it in terraform.tfvars."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "alert_email must be an e-mail address."
+  }
+}
 
 variable "refresh_token_validity_days" {
   description = "How long the mobile app stays signed in. Counted from sign-in (no rotation), so even an active user signs in again after this many days."
@@ -17,6 +28,18 @@ variable "api_reserved_concurrency" {
   description = "Max parallel copies of the API function (~10 req/s each for short requests). Only applied at creation: later changes are ignored so the Stage 6 kill switch (0) is not undone."
   type        = number
   default     = 5
+}
+
+variable "api_kill_threshold_5m" {
+  description = "API invocations within 5 minutes that switch the API off (~10 req/s for 5 minutes; 20 people training never get close). Tune after the first week."
+  type        = number
+  default     = 3000
+}
+
+variable "api_kill_threshold_1h" {
+  description = "API invocations within one clock hour that switch the API off; catches a flood slow enough to stay under the 5-minute threshold."
+  type        = number
+  default     = 8000
 }
 
 variable "config_revision" {
