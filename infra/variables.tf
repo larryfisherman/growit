@@ -42,6 +42,18 @@ variable "api_kill_threshold_1h" {
   default     = 8000
 }
 
+variable "signup_breaker_threshold_1m" {
+  description = "Sign-up attempts (failed ones included) within one minute that close self sign-up. A launch evening with 20 friends stays far below."
+  type        = number
+  default     = 10
+}
+
+variable "signup_breaker_threshold_1h" {
+  description = "Sign-up attempts within one clock hour that close self sign-up; catches a slower flood."
+  type        = number
+  default     = 30
+}
+
 variable "budget_limit_usd" {
   description = "Monthly cost of the WHOLE account (not only GrowIt) that switches the API off when actually reached. Mails at 80% actual and 100% forecast. Keep it BELOW the 5 USD of the hand-made growit-kill-switch-5usd budget, which locks the growit-dev user (see budget.tf)."
   type        = number

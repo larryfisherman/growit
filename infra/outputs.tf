@@ -40,6 +40,11 @@ output "api_reserved_concurrency" {
   value       = var.api_reserved_concurrency
 }
 
+output "signup_breaker_function_name" {
+  description = "Invoked by signup-open.sh / signup-close.sh."
+  value       = aws_lambda_function.signup_breaker.function_name
+}
+
 output "api_function_name" {
   description = "For aws lambda / aws logs commands."
   value       = aws_lambda_function.api.function_name

@@ -58,7 +58,8 @@ resource "aws_sns_topic_policy" "budget" {
 
 # --- Who acts on a budget alert ------------------------------------------------------------
 
-# The kill switch switches the API off. Step 4 adds the sign-up breaker here as well.
+# The kill switch switches the API off; the sign-up breaker (signup_breaker.tf) also
+# subscribes here and closes self sign-up.
 resource "aws_sns_topic_subscription" "budget_kill_switch" {
   topic_arn = aws_sns_topic.budget.arn
   protocol  = "lambda"
