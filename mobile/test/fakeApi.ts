@@ -96,8 +96,10 @@ export const fakeApi = new FakeApi();
 ///
 /// `unreachable` - the request never lands (no signal, DNS, timeout);
 /// `refuses`    - Cognito answers no (refresh token revoked or expired);
+/// `throttles`  - Cognito answers, but only to say it is too busy (400 TooManyRequests);
+/// `fails`      - Cognito answers with an error of its own (500 InternalError);
 /// `issues`     - a fresh access token comes back.
-type CognitoMode = 'unreachable' | 'refuses' | 'issues';
+export type CognitoMode = 'unreachable' | 'refuses' | 'throttles' | 'fails' | 'issues';
 
 class FakeCognito {
   mode: CognitoMode = 'unreachable';
@@ -128,6 +130,20 @@ class FakeCognito {
       return new Response(
         JSON.stringify({ __type: 'NotAuthorizedException', message: 'Refresh Token has expired' }),
         { status: 400 },
+      );
+    }
+
+    if (this.mode === 'throttles') {
+      return new Response(
+        JSON.stringify({ __type: 'com.amazon.coral.availability#TooManyRequestsException', message: 'Rate exceeded' }),
+        { status: 400 },
+      );
+    }
+
+    if (this.mode === 'fails') {
+      return new Response(
+        JSON.stringify({ __type: 'InternalErrorException', message: 'Internal error' }),
+        { status: 500 },
       );
     }
 

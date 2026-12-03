@@ -78,9 +78,10 @@ Prerequisites: .NET 10 SDK, Docker, Node with pnpm.
    ```
 
    With `EXPO_PUBLIC_API_URL` empty the app targets the local API (the Expo dev server's
-   LAN IP on a device, `localhost` on web). There is no script pointing at production:
-   production builds read `mobile/.env.production`, filled in at deploy Stage 7 (see
-   `docs/deploy-plan.md`).
+   LAN IP on a device, `localhost` on web). To run the dev app against the deployed API, put
+   `EXPO_PUBLIC_API_URL` in `mobile/.env.development.local` (read only by `expo start`).
+   Production builds read `mobile/.env.production` (see `docs/deploy-plan.md`, Stage 7).
+   Do not use `.env.local`: it also leaks into production builds.
 
 ### After changing the backend contract
 

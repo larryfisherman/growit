@@ -1,6 +1,6 @@
 /// Rules for the credentials typed into the auth screens, kept in one place so the screens
-/// cannot drift apart. Cognito's own policy still has the last word and its refusal is shown
-/// as is.
+/// cannot drift apart. Cognito's own policy still has the last word; its refusal is put into
+/// Polish by authErrorMessage.ts.
 
 /// Shortest password the sign-up and reset forms accept before enabling submit.
 export const MIN_PASSWORD_LENGTH = 6;

@@ -9,6 +9,7 @@ import { useRequestPasswordReset } from '../hooks/useRequestPasswordReset';
 import { useSignIn } from '../hooks/useSignIn';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { AuthError } from '../components/AuthError';
+import { authErrorMessage } from '../authErrorMessage';
 import { CodeSentNotice } from '../components/CodeSentNotice';
 import { ResendCodeLink } from '../components/ResendCodeLink';
 import { VerificationCodeInput } from '../components/VerificationCodeInput';
@@ -25,7 +26,11 @@ export const ResetPasswordScreen = ({ route }: Props) => {
   const resend = useRequestPasswordReset();
   const signIn = useSignIn();
 
-  const error = confirm.error ?? signIn.error ?? resend.error;
+  const error = confirm.error
+    ? authErrorMessage('ResetPassword', confirm.error)
+    : signIn.error
+      ? authErrorMessage('SignIn', signIn.error)
+      : authErrorMessage('ForgotPassword', resend.error);
   const isSaving = confirm.isPending || signIn.isPending;
   const canSubmit =
     code.length === VERIFICATION_CODE_LENGTH && password.length >= MIN_PASSWORD_LENGTH && !isSaving;
@@ -76,7 +81,7 @@ export const ResetPasswordScreen = ({ route }: Props) => {
         />
       </View>
 
-      <AuthError message={error?.message} />
+      <AuthError message={error} />
 
       {resend.isSuccess && !error && <CodeSentNotice />}
 

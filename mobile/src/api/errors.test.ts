@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isPermanentError, isTransportError } from './errors.ts';
+import { isPermanentError, isServerUnavailable, isTransportError } from './errors.ts';
 
 const responded = (status: number) => Object.assign(new Error(`HTTP ${status}`), {
   response: { status },
@@ -44,6 +44,21 @@ describe('isPermanentError', () => {
     // Getting this wrong would drop queued writes the moment the user walks
     // out of signal.
     assert.equal(isPermanentError(neverLanded()), false);
+  });
+});
+
+describe('isServerUnavailable', () => {
+  test('a gateway with nothing behind it, or an API switched off (429), is the server being away', () => {
+    for (const status of [429, 502, 503, 504]) {
+      assert.equal(isServerUnavailable(responded(status)), true, `status ${status}`);
+    }
+  });
+
+  test('an answer from the API itself is not', () => {
+    for (const status of [200, 400, 401, 404, 408, 409, 500]) {
+      assert.equal(isServerUnavailable(responded(status)), false, `status ${status}`);
+    }
+    assert.equal(isServerUnavailable(neverLanded()), false);
   });
 });
 

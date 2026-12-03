@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Opens self sign-up again (after the breaker closed it, or for the first time at the end
-# of Stage 6).
+# Opens self sign-up again (after the breaker closed it, or for the first time in
+# Stage 7).
 #
 # Refuses unless both sign-up alarms are OK: an alarm still in ALARM would not fire again
 # (actions run only on a change into ALARM), so opening during a flood would leave the

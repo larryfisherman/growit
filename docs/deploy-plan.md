@@ -19,7 +19,7 @@
  Aplikacja Expo (iOS/Android, offline-first)
    │ SignUp / InitiateAuth / Refresh (HTTPS JSON)
    ▼
- Cognito User Pool "growit-users" (LITE, email-only; tworzony ZAMKNIĘTY, otwierany na końcu Etapu 6)
+ Cognito User Pool "growit-prod" (LITE, email-only; tworzony ZAMKNIĘTY, otwierany w Etapie 7)
    │ access token (JWT)
    ▼
  Lambda Function URL (auth NONE, bez CORS) ──► Lambda "growit-api"
@@ -163,7 +163,7 @@ Warunek wejścia: zamknięte Decyzje 1 i 2.
     - `password_policy`: min 6, bez klas znaków, `temporary_password_validity_days = 7`
     - `mfa_configuration = "OFF"`, bez `sms_configuration`, `COGNITO_DEFAULT` email, recovery `verified_email`
     - polski `verification_message_template` (`CONFIRM_WITH_CODE`)
-    - **`allow_admin_create_user_only = true` na start.** Rejestrację otwiera `signup-open.sh` na końcu Etapu 6.
+    - **`allow_admin_create_user_only = true` na start.** Rejestrację otwiera `signup-open.sh` w Etapie 7, tuż przed pierwszą prawdziwą rejestracją.
     - `deletion_protection = "ACTIVE"`, `lifecycle { prevent_destroy = true, ignore_changes = [admin_create_user_config] }`
   - `infra/cognito.tf`, **app client `mobile`:**
     - `generate_secret = false`
@@ -237,7 +237,8 @@ Warunek wejścia: limit konta ≥105 albo przyjęty fallback z Pułapki 17.
 > - Watchdog wywołuje breaker tylko przy otwartej rejestracji. Zamiast `on_failure` ma alarm `growit-watchdog-errors`, bo przy uruchomieniu co 10 min `on_failure` dawałoby do 144 maili na dobę. Raport dzienny przychodzi codziennie o 07:00 i zawiera prognozę na cały miesiąc.
 > - Breaker obsługuje też ręczne `{"action": "open" | "close"}`, a skrypty `signup-open.sh`/`signup-close.sh` go wywołują, zamiast powtarzać logikę.
 > - Load test 60 RPS przez 30 s: 429 tylko przez pierwsze 2 s (zimne starty). `/health` przy RC=5 obsługuje więcej niż zakładane ok. 50 RPS.
-> - Wymiary metryki Cognito w alarmach breakera potwierdza dopiero prawdziwa rejestracja (Etap 7, punkt 5).
+> - Wymiary metryki Cognito w alarmach breakera są już potwierdzone: próby `NotAuthorizedException` z Etapu 6 dały punkty `SampleCount 1, Sum 0` z wymiarami alarmu. Etap 7 sprawdza tylko, że udana rejestracja daje `Sum 1`.
+> - Rejestracja zostaje **ZAMKNIĘTA**. `signup-open.sh` przeniesione do Etapu 7, przed pierwszą prawdziwą rejestracją.
 
 - **Pliki:**
   - `infra/alerts.tf`:
@@ -286,26 +287,38 @@ Warunek wejścia: limit konta ≥105 albo przyjęty fallback z Pułapki 17.
      - diff pokazuje tylko flagę, `terraform plan` mówi „No changes”
   4. Test watchdoga: ręczne wywołanie z `signup_user_cap` chwilowo ustawionym na 0 (event testowy) zamyka rejestrację. Raport dzienny przychodzi mailem.
   5. Load test **60 RPS przez 30 s na `/health`** (ok. 1500 billowanych wywołań, poniżej progu 3000): powyżej ~50 RPS pojawiają się 429 i przychodzi tylko e-mail o throttles. `/health` nie dotyka bazy, więc nie spala CU-h.
-  6. **Ostatni krok etapu:** `signup-open.sh`. Nowy alarm po kilku minutach przechodzi z INSUFFICIENT_DATA na OK.
+  6. ~~`signup-open.sh`~~ przeniesione do Etapu 7 (punkt 5 weryfikacji).
 
 ### Etap 7: Przełączenie aplikacji mobilnej i smoke test na telefonie ($0)
 
-- **Pliki:**
-  - `mobile/.env.production` (nieśledzony): `EXPO_PUBLIC_API_URL` = `terraform output -raw api_url` (bez końcowego `/`).
-  - `mobile/src/api/baseUrl.ts`: normalizacja `prodUrl.replace(/\/+$/, '')`. Function URL kończy się `/`, a `healthUrl` to `${baseURL}/health`. Bez normalizacji probe trafia w `//health` i obwód offline się nie zamyka.
-  - `mobile/package.json`: martwy skrypt `dev:prod` (CloudFront) jest już usunięty. Nowego skryptu „na produkcję” nie dodajemy: build produkcyjny (`expo export`, NODE_ENV=production) sam wczytuje `mobile/.env.production`.
-  - `mobile/.env.example`: komentarz o „CloudFront URL” jest już usunięty. W tym etapie tylko wpisujemy wartości z `terraform -chdir=infra output` do `.env.production`.
-  - `mobile/src/auth/cognito.ts`:
-    - `LimitExceededException` przy SignUp oznacza „konto utworzone, kod nie dotarł”. Komunikat: „Spróbuj ponownie wysłać kod później”, plus przejście do ekranu potwierdzenia z opcją ResendConfirmationCode.
-    - `NotAuthorizedException` przy SignUp: „Rejestracja chwilowo wyłączona”
-    - `UsernameExistsException`: „Konto z tym mailem już istnieje”
-- **Do sprawdzenia w kodzie:** czy `isServerUnavailable` w `mobile/src/api/errors.ts` obejmuje 429 (kill switch). Timeout klienta to 12 s.
-- **Weryfikacja:**
-  1. `npx expo start -c`. Na urządzeniach najpierw wylogowanie lub reinstalacja.
-  2. Logowanie Testowy, CRUD treningu.
-  3. **Tryb samolotowy wł./wył.:** obwód offline zamyka się na Function URL i sync przechodzi bez duplikatów.
-  4. Jedna prawdziwa rejestracja na alias Gmail (sprawdź spam).
-  5. `aws cloudwatch get-metric-statistics --namespace AWS/Cognito --metric-name SignUpSuccesses --statistics SampleCount --period 60 …` z wymiarami alarmu zwraca punkt. Potwierdza to wymiary i rozdzielczość 1 min.
+- **Pliki env** (wszystkie nieśledzone; wartości z `terraform -chdir=infra output`, to publiczne identyfikatory, nie sekrety):
+  - `mobile/.env.production`: `EXPO_PUBLIC_API_URL` (= `api_url`, bez końcowego `/`), `EXPO_PUBLIC_COGNITO_USER_POOL_ID` (= `user_pool_id`), `EXPO_PUBLIC_COGNITO_CLIENT_ID` (= `app_client_id`), `EXPO_PUBLIC_COGNITO_REGION`. Czytają go tylko lokalne buildy produkcyjne (`expo export`, `eas update`); chmurowy EAS Build go nie dostaje, patrz niżej.
+  - `mobile/.env.development.local`: samo `EXPO_PUBLIC_API_URL` z Lambdą. Czyta go tylko `npx expo start` (tryb development), więc smoke test w Expo Go idzie na produkcyjne API. Nie `.env.local`: ten plik @expo/env wczytuje też w trybie production i ma pierwszeństwo przed `.env.production`.
+  - Kolejność w @expo/env 2.6: `.env.<mode>.local` > `.env.local` > `.env.<mode>` > `.env`; zmienne z powłoki wygrywają ze wszystkimi. `EXPO_PUBLIC_*` są wklejane przy bundlowaniu, więc po każdej zmianie `npx expo start -c`.
+  - Build EAS (TestFlight) nie dostanie plików `.env*` (gitignore): zmienne trzeba dać przez `eas env:create` albo `eas.json`. To razem z prawdziwym `bundleIdentifier` przy dystrybucji.
+- **Kod (zrobione 2026-12-03):**
+  - `mobile/src/api/baseUrl.ts`: normalizacja `replace(/\/+$/, '')` (zrobione 2026-12-01).
+  - `mobile/src/api/errors.ts`: `isServerUnavailable` obejmuje **429**. Kill switch (RC=0) odpowiada 429 na wszystko, `/health` też. Bez tego zapis dostawał 3 ponowienia (~7 s) i przepadał. Teraz 5×429 otwiera obwód offline, kolejka się pauzuje, sonda `/health` zamyka obwód dopiero po `reopen-api.sh`.
+  - `mobile/src/api/axios.ts`: odświeżenie tokena, na które Cognito odpowiada throttlingiem albo 5xx, nie wylogowuje (status `unavailable`, nie `expired`).
+  - `mobile/src/features/auth/authErrorMessage.ts`: polskie komunikaty dla każdej akcji auth (m.in. `NotAuthorizedException` przy SignUp = „Rejestracja chwilowo wyłączona”, `UsernameExistsException`, `LimitExceededException`, kody, brak sieci, timeout).
+  - `LimitExceededException` przy SignUp (konto utworzone, kod nie wysłany) i `UserNotConfirmedException` przy logowaniu prowadzą do ekranu potwierdzenia z „Wyślij ponownie”. Ekran potwierdzenia po udanym potwierdzeniu i nieudanym auto-logowaniu ponawia tylko logowanie.
+- **Weryfikacja** (w każdym terminalu używanym w krokach 4–7 najpierw `export AWS_PROFILE=growit AWS_REGION=eu-central-1`; nie ma profilu domyślnego):
+  1. **Przed przełączeniem**, jeszcze na lokalnym API: wyloguj się w Ustawieniach. Jeśli pojawi się „Masz niezapisane zmiany”, anuluj i poczekaj na sync. Kolejka i cache są kluczowane tylko po `sub` z Cognito, więc samo wylogowanie nie oddziela danych lokalnych od produkcji. W razie wątpliwości usuń i zainstaluj ponownie Expo Go.
+  2. `cd mobile && npx expo start -c`, iPhone w tej samej sieci Wi-Fi, Expo Go z dostępem do sieci lokalnej (Ustawienia › Expo Go › Sieć lokalna albo Ustawienia › Prywatność i ochrona › Sieć lokalna). Logowanie Testowy, CRUD treningu.
+  3. **Tryb samolotowy wł./wył.:** obwód offline zamyka się na Function URL, sync bez duplikatów.
+  4. **Kill switch na telefonie:** z otwartą aplikacją `aws cloudwatch set-alarm-state --alarm-name growit-api-invocations-5m --state-value ALARM --state-reason test`. Używaj aplikacji, aż ok. 5 żądań dostanie 429 (odśwież, zaloguj 2–3 serie): oczekiwane „Tryb offline” i **brak** czerwonego „Nie zapisano”. Potem `infra/scripts/reopen-api.sh` (we własnym terminalu): w ciągu ok. 60 s „Połączono ponownie”, serie się synchronizują, bez duplikatów. To zastępuje urządzeniową połowę punktu 6 weryfikacji end-to-end.
+  5. `infra/scripts/signup-open.sh`. Skrypt odmawia, jeśli któryś alarm signup nie jest OK. Oczekiwane „Sign-up is now OPEN.” i mail „GrowIt: sign-up OPEN”.
+  6. **Jedna prawdziwa rejestracja** na nowy alias Gmail (nie alias Testowego). Tuż przed rejestracją, w terminalu z kroku 7: `START=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ); echo $START`. Kod przychodzi z `no-reply@verificationemail.com`, temat „GrowIt: Twój kod” (sprawdź spam). Potwierdź kod **przed** ewentualnym zamknięciem rejestracji (Pułapka 28). `aws cognito-idp admin-get-user --user-pool-id eu-central-1_Gfu2Y736N --username <alias> --query UserStatus` = `CONFIRMED`.
+  7. Po 3–5 min (opóźnienie metryk Cognito):
+     ```sh
+     aws cloudwatch get-metric-statistics --namespace AWS/Cognito --metric-name SignUpSuccesses \
+       --dimensions Name=UserPool,Value=eu-central-1_Gfu2Y736N Name=UserPoolClient,Value=4chnhbm9mnd89cdbudv014eb2s \
+       --statistics SampleCount Sum --period 60 \
+       --start-time "$START" --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+       --query 'sort_by(Datapoints,&Timestamp)[].[Timestamp,SampleCount,Sum]' --output text
+     ```
+     `START` ustawione w kroku 6. Jeśli zginęło (inny terminal), użyj `date -u -v-60M +%Y-%m-%dT%H:%M:%SZ` i szukaj wiersza z minuty rejestracji. Okno zawsze < 24 h (limit 1440 punktów przy `--period 60`). Zalicza: punkt w minucie rejestracji z `Sum ≥ 1`. Sam `SampleCount` nie wystarcza, bo odrzucona próba też daje punkt (`Sum 0`).
+  8. Decyzja: zostawić rejestrację otwartą albo `infra/scripts/signup-close.sh` do czasu dystrybucji aplikacji (TestFlight). Obie drogi odwraca jeden skrypt.
 
 ### Etap 8: Sprzątanie i rzeczy po MVP
 
@@ -393,7 +406,7 @@ Warunek wejścia: limit konta ≥105 albo przyjęty fallback z Pułapki 17.
 3. Telefon (iOS i Android) z Function URL:
    - logowanie Testowy (6 znaków, małe litery + cyfry)
    - CRUD, offline, tryb samolotowy wł./wył., obwód offline się zamyka, sync bez duplikatów i 5xx
-4. Rejestracja aliasu Gmail: polski kod przychodzi, konto potwierdzone, `SignUpSuccesses` (SampleCount, 60 s) ma wymiary zgodne z alarmem.
+4. Rejestracja aliasu Gmail: polski kod przychodzi, konto `CONFIRMED`, `SignUpSuccesses` (SampleCount i Sum, 60 s, wymiary alarmu) ma w minucie rejestracji `Sum ≥ 1`.
 5. Cold path: ≥6 min bez ruchu, potem request z aplikacji. Odpowiedź w <12 s, w logach `Init Duration` i ewentualnie wchłonięty retry 57P01.
 6. Guardrails:
    - `set-alarm-state` na alarmie API: 429, e-mail, reopen przywraca 200
@@ -460,7 +473,7 @@ Warunek wejścia: limit konta ≥105 albo przyjęty fallback z Pułapki 17.
 - **scope/major (brak procedury wydania i wycofania): PRZYJĘTE.** `scripts/release.sh`, tagi, migracje addytywne, ścieżki restore.
 - **scope/minor (budżet raz na okres, prognoza po 5 tygodniach, konto współdzielone): PRZYJĘTE.** Próg 80%, ostrzeżenie i koszt MTD w `reopen-api.sh`.
 - **scope/minor (pozostałości i martwy `dev:prod`): PRZYJĘTE.** Potwierdzone w `package.json:8` i `.env.example:6`. Dodane Etap 0 (inwentaryzacja), Etap 7 (poprawki) i Etap 8 (sprzątanie).
-- **scope/minor (rejestracja otwarta przed guardrails): PRZYJĘTE.** Pool tworzony z `allow_admin_create_user_only = true`, otwarcie na końcu Etapu 6.
+- **scope/minor (rejestracja otwarta przed guardrails): PRZYJĘTE.** Pool tworzony z `allow_admin_create_user_only = true`, otwarcie w Etapie 7.
 - **scope/minor (logowanie w aplikacji w Etapie 4 przed zmianą `.env`): PRZYJĘTE.** Zmienne Cognito w `mobile/.env` ustawiamy w Etapie 4.
 - **scope/minor (`MigrateOnStartup` przy lokalnym API na Neonie): PRZYJĘTE.** `Database__MigrateOnStartup=false` lokalnie.
 - **scope/minor (brak fallbacku, gdy RC=0 nie działa): PRZYJĘTE.** Fallback AWS_IAM, rozgałęziony `reopen-api.sh`, wniosek o limit jako pierwszy krok.

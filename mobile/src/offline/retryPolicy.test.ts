@@ -42,4 +42,11 @@ describe('shouldRetryWrite', () => {
     assert.equal(shouldRetryWrite(0, responded(408)), true);
     assert.equal(shouldRetryWrite(0, responded(429)), true);
   });
+
+  test('gives a 429 (API switched off or at its concurrency cap) the outage budget, not the server-error one', () => {
+    // The kill switch answers 429 for hours; three retries would drop the write in ~7 s.
+    assert.equal(shouldRetryWrite(MAX_SERVER_ERROR_RETRIES, responded(429)), true);
+    assert.equal(shouldRetryWrite(MAX_TRANSPORT_RETRIES - 1, responded(429)), true);
+    assert.equal(shouldRetryWrite(MAX_TRANSPORT_RETRIES, responded(429)), false);
+  });
 });

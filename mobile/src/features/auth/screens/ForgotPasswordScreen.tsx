@@ -7,6 +7,7 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useRequestPasswordReset } from '../hooks/useRequestPasswordReset';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { AuthError } from '../components/AuthError';
+import { authErrorMessage } from '../authErrorMessage';
 import { normalizeEmail } from '../credentials';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
@@ -42,7 +43,7 @@ export const ForgotPasswordScreen = ({ route, navigation }: Props) => {
         />
       </View>
 
-      <AuthError message={request.error?.message} />
+      <AuthError message={authErrorMessage('ForgotPassword', request.error)} />
 
       <View className="mt-auto pt-10">
         <Button

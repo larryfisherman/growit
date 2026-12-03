@@ -54,7 +54,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   # Self sign-up is CLOSED at the start: only an admin (us, via CLI) can create accounts.
-  # It is opened by a script at the end of Stage 6, once the sign-up circuit breaker exists,
+  # It is opened by a script in Stage 7 (the breaker exists since Stage 6),
   # and the breaker may close it again. Terraform must not undo that, hence ignore_changes.
   admin_create_user_config {
     allow_admin_create_user_only = true

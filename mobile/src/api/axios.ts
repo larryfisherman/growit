@@ -62,8 +62,15 @@ const runRefresh = async (): Promise<RefreshResult> => {
   } catch (error) {
     // Cognito answering "no" is the only thing that means the session is really gone.
     // A fetch that never landed means we simply do not know yet, and guessing wrong
-    // costs the user everything they have not synced.
-    return isCognitoRejection(error) ? { status: 'expired' } : { status: 'unavailable' };
+    // costs the user everything they have not synced. Nor is every answer a "no":
+    // throttling or an error on Cognito's side is a busy service, not a verdict on the
+    // refresh token.
+    if (!isCognitoRejection(error)) return { status: 'unavailable' };
+    const transient =
+      error.httpStatus >= 500 ||
+      error.httpStatus === 429 ||
+      ['TooManyRequestsException', 'ThrottlingException', 'LimitExceededException'].includes(error.name);
+    return transient ? { status: 'unavailable' } : { status: 'expired' };
   }
 };
 
@@ -136,8 +143,8 @@ AXIOS_INSTANCE.interceptors.response.use(
     // A status code means the network carried the request and the server disagreed
     // with us - that says nothing about connectivity. Only a request that never
     // landed counts against the circuit breaker - and so does a gateway answering for a
-    // backend that is not there, which is the API being unreachable in every way that
-    // matters to the queue.
+    // backend that is not there, or a 429 from an API that has been switched off, which
+    // is the API being unreachable in every way that matters to the queue.
     if (error.response && !isServerUnavailable(error)) reportRequestSettled();
     else reportTransportFailure();
 

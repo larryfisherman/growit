@@ -7,6 +7,8 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignUp } from '../hooks/useSignUp';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { AuthError } from '../components/AuthError';
+import { authErrorMessage } from '../authErrorMessage';
+import { isCognitoRejection } from '../../../auth/cognito';
 import { MIN_PASSWORD_LENGTH, normalizeEmail } from '../credentials';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
@@ -34,6 +36,18 @@ export const RegisterScreen = ({ navigation }: Props) => {
             email: trimmedEmail,
             password,
           }),
+        // The daily e-mail quota ran out. The account exists all the same, unconfirmed,
+        // and without this the only screen that can confirm it is out of reach: trying
+        // again here says the address is taken, logging in says it is not confirmed.
+        onError: (error) => {
+          if (isCognitoRejection(error) && error.name === 'LimitExceededException') {
+            navigation.replace('ConfirmSignUp', {
+              email: trimmedEmail,
+              password,
+              reason: 'codeNotSent',
+            });
+          }
+        },
       },
     );
   };
@@ -69,7 +83,7 @@ export const RegisterScreen = ({ navigation }: Props) => {
         />
       </View>
 
-      <AuthError message={signUp.error?.message} />
+      <AuthError message={authErrorMessage('SignUp', signUp.error)} />
 
       <View className="mt-auto pt-10">
         <Button

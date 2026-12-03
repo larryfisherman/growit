@@ -42,7 +42,7 @@ On a fresh clone (no zip yet) run `scripts/deploy-api.sh` before a plain plan/ap
 
 ## Guardrails
 
-The repo is public and self sign-up is open, so anyone can hit the API or create accounts.
+The repo is public and self sign-up can be open, so anyone can hit the API or create accounts.
 The guardrails make sure that neither a bill nor an outage arrives without an e-mail first.
 Every automatic action only **switches something off and mails**; switching back on is
 always a deliberate step with a script. All mail goes to `var.alert_email` through the SNS

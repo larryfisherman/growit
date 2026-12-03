@@ -7,6 +7,8 @@ import { AuthStackParamList } from '../../../navigation/types';
 import { useSignIn } from '../hooks/useSignIn';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { AuthError } from '../components/AuthError';
+import { authErrorMessage } from '../authErrorMessage';
+import { isCognitoRejection } from '../../../auth/cognito';
 import { normalizeEmail } from '../credentials';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
@@ -17,7 +19,26 @@ export const LoginScreen = ({ navigation }: Props) => {
 
   const signIn = useSignIn();
 
-  const handleSubmit = () => signIn.mutate({ email: normalizeEmail(email), password });
+  const handleSubmit = () => {
+    const trimmedEmail = normalizeEmail(email);
+    signIn.mutate(
+      { email: trimmedEmail, password },
+      {
+        // Cognito only says "not confirmed" once the password is right, so the account is
+        // theirs: take them to the code screen rather than leave them stuck on this one.
+        // No code is sent from here - each one spends the pool's daily e-mail quota, and
+        // the one from sign-up may still be in the inbox.
+        onError: (error) => {
+          if (!isCognitoRejection(error)) return;
+          if (error.name === 'UserNotConfirmedException') {
+            navigation.navigate('ConfirmSignUp', { email: trimmedEmail, password, reason: 'unconfirmed' });
+          } else if (error.name === 'PasswordResetRequiredException') {
+            navigation.navigate('ForgotPassword', { email: trimmedEmail });
+          }
+        },
+      },
+    );
+  };
 
   return (
     <AuthScreenLayout eyebrow="[ LOGOWANIE ]" title="Witaj" accent="z powrotem.">
@@ -51,7 +72,7 @@ export const LoginScreen = ({ navigation }: Props) => {
         </Pressable>
       </View>
 
-      <AuthError message={signIn.error?.message} />
+      <AuthError message={authErrorMessage('SignIn', signIn.error)} />
 
       {/* primary CTA */}
       <View className="mt-auto pt-10">

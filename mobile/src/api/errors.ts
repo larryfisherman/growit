@@ -26,11 +26,15 @@ export const isPermanentError = (error: unknown): boolean => {
 };
 
 /// The server is not there to judge the request: a gateway with nothing behind it, a
-/// deploy, a container restarting. That is the backend being away, not disagreeing, so
-/// for the queue it is the same as a link that went down.
+/// deploy, a container restarting, or the API switched off - the kill switch sets the
+/// Lambda's reserved concurrency to 0, and the Function URL then answers 429 to every
+/// request, /health included, until someone reopens it, which can take hours. That is
+/// the backend being away, not disagreeing, so for the queue it is the same as a link
+/// that went down. A brief 429 from a burst of cold starts lands here too; the cost is
+/// a short spell offline until the next probe, never a lost write.
 export const isServerUnavailable = (error: unknown): boolean => {
   const status = statusOf(error);
-  return status === 502 || status === 503 || status === 504;
+  return status === 429 || status === 502 || status === 503 || status === 504;
 };
 
 /// The token was too old to send and Cognito could not be reached to swap it. The API

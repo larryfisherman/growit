@@ -63,6 +63,43 @@ describe('a token that cannot be refreshed right now', () => {
   });
 });
 
+describe('Cognito answers, but not with a verdict on the session', () => {
+  // Throttling or an error on Cognito's side says nothing about the refresh token. Read as
+  // "the session is gone", it would sign the user out and turn the 401 into a refusal of
+  // the write - which drops it.
+  for (const mode of ['throttles', 'fails'] as const) {
+    test(`a refresh that Cognito ${mode === 'throttles' ? 'throttles' : 'fails with a 500'} keeps the session and the write`, async () => {
+      await signInAs('alice', { expiresInMs: 10_000 });
+      fakeCognito.mode = mode;
+      fakeApi.respondWith((request) =>
+        request.authorization === `Bearer ${tokenOf('alice')}`
+          ? { status: 401 }
+          : { status: 200, body: {} },
+      );
+
+      const app = startApp();
+      const id = newId();
+      const mutation = createPlan(app, id);
+
+      await waitFor(() => fakeCognito.calls >= 1, 'a refresh was attempted');
+      await sleep(1_500);
+
+      assert.equal(getLostWriteCount(), 0, 'the write must not be reported lost');
+      assert.notEqual(mutation.state.status, 'error', 'the write must still be queued');
+
+      fakeCognito.mode = 'issues';
+      connectionDrops();
+      connectionReturns();
+
+      await waitFor(
+        () => createsOf(id).some((r) => r.authorization?.startsWith('Bearer refreshed-alice')),
+        'the write is sent with the refreshed token',
+        10_000,
+      );
+    });
+  }
+});
+
 describe('signing out with writes still queued', () => {
   test('the previous user\'s client sends nothing more once it is torn down', async () => {
     await signInAs('alice');

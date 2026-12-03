@@ -17,7 +17,10 @@ export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
   Register: undefined;
-  ConfirmSignUp: { email: string; password?: string };
+  /// `reason` changes what the screen says: the code could not be sent at sign-up
+  /// (daily e-mail quota), or the user arrived from the login form with an account that
+  /// was never confirmed and whose code may have expired.
+  ConfirmSignUp: { email: string; password?: string; reason?: 'codeNotSent' | 'unconfirmed' };
   ForgotPassword: { email?: string };
   ResetPassword: { email: string };
 };
